@@ -23,33 +23,26 @@ jobs:
 
       - name: Determine version
         run: |
-          ```bash
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
             echo "VERSION=${{ github.event.inputs.version || '1.0.0' }}" >> "$GITHUB_ENV"
           fi
-          ```
 
       - name: Install Qt 6 and build dependencies
         run: |
-          ```bash
           sudo apt-get update
           sudo apt-get install -y \
             build-essential cmake qt6-base-dev qt6-base-dev-tools qmake6 \
             libgl1-mesa-dev libxcb-cursor0 curl xz-utils ffmpeg file
-          ```
 
       - name: Build UniversalMediaDownloader
         run: |
-          ```bash
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j"$(nproc)"
-          ```
 
       - name: Prepare AppDir with yt-dlp and static FFmpeg
         run: |
-          ```bash
           mkdir -p AppDir/usr/bin
           cp build/UniversalMediaDownloader AppDir/usr/bin/UniversalMediaDownloader
           chmod +x AppDir/usr/bin/UniversalMediaDownloader
@@ -81,14 +74,12 @@ jobs:
           Categories=AudioVideo;
           StartupWMClass=UniversalMediaDownloader
           DESK
-          ```
 
       - name: Package AppImage with linuxdeploy
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           QMAKE: /usr/bin/qmake6
         run: |
-          ```bash
           curl -fsSL "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage" \
             -o linuxdeploy-x86_64.AppImage
           curl -fsSL "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage" \
@@ -104,7 +95,6 @@ jobs:
             --output appimage
 
           ls -lh "$OUTPUT"
-          ```
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v4
@@ -120,28 +110,22 @@ jobs:
 
       - name: Determine version
         run: |
-          ```bash
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
             echo "VERSION=${{ github.event.inputs.version || '1.0.0' }}" >> "$GITHUB_ENV"
           fi
-          ```
 
       - name: Install Qt 6 and build dependencies
         run: |
-          ```bash
           sudo apt-get update
           sudo apt-get install -y \
             build-essential cmake qt6-base-dev qt6-base-dev-tools ffmpeg curl
-          ```
 
       - name: Build .deb package
         run: |
-          ```bash
           chmod +x packaging/build_deb.sh
           ./packaging/build_deb.sh "${VERSION}"
-          ```
 
       - name: Upload .deb artifact
         uses: actions/upload-artifact@v4
