@@ -42,7 +42,7 @@
 
 void applySystemTheme(QApplication &app) {
     app.setStyle(QStyleFactory::create("Fusion"));
-    bool isDark = (app.styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+    bool isDark = isSystemDarkMode();
     if (isDark) {
         QPalette darkPalette;
         darkPalette.setColor(QPalette::Window, QColor(32, 32, 32));
@@ -87,7 +87,7 @@ public:
         setMinimumWidth(440);
         setMaximumWidth(540);
 
-        bool isDark = (QApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+        bool isDark = isSystemDarkMode();
 
         QString accentColor, badgeBg, iconSymbol;
         if (type == Success) {
@@ -1034,9 +1034,11 @@ private:
             batchTab->setAutoPasteEnabled(enabled);
         };
 
+        #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
         connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [applyTheme](Qt::ColorScheme) {
             if (getSavedThemeMode() == 0) applyTheme();
         });
+#endif
 
         shellLay->addWidget(mainTabs);
         setCentralWidget(shell);
@@ -1331,7 +1333,9 @@ int main(int argc, char *argv[]) {
     QString appDir = QDir::toNativeSeparators(QCoreApplication::applicationDirPath());
     qputenv("PATH", (appDir + ";" + qEnvironmentVariable("PATH")).toUtf8());
     applySystemTheme(app);
+    #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     QObject::connect(app.styleHints(), &QStyleHints::colorSchemeChanged, &app, [&app]() { applySystemTheme(app); });
+#endif
     app.setApplicationName("YT Media Downloader");
 
     QString iconPath = QCoreApplication::applicationDirPath() + "/../Resources/AppIcon.icns";

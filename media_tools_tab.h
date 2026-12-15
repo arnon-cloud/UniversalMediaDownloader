@@ -646,9 +646,11 @@ public:
             renderScaledFrame();
         });
 
+        #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
         connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme) {
             timeline->update();
         });
+#endif
 
         connect(viewSizeCombo, &QComboBox::currentIndexChanged, this, [this]() {
             int pct = selectedViewPercent();

@@ -36,6 +36,7 @@
 #include <QKeyEvent>
 #include <QScreen>
 #include <QGuiApplication>
+#include <QPalette>
 #include <QStyleHints>
 #include <QStyle>
 #include <QDesktopServices>
@@ -135,7 +136,11 @@ inline void setSavedThemeMode(int mode) {
 }
 
 inline bool isSystemDarkMode() {
+    #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+#else
+    return QGuiApplication::palette().color(QPalette::Window).lightness() < 128;
+#endif
 }
 
 inline bool isEffectiveDarkMode() {
