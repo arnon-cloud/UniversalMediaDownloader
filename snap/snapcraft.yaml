@@ -1,0 +1,41 @@
+name: universal-media-downloader
+base: core24
+version: '1.0.0'
+summary: Cross-platform desktop media downloader built with C++ & Qt 6
+description: |
+  Desktop application built with C++ & Qt 6, powered by yt-dlp and FFmpeg
+  for single downloads, batch queue downloads, and media trimming/editing.
+grade: stable
+confinement: strict
+
+apps:
+  universal-media-downloader:
+    command: usr/bin/UniversalMediaDownloader
+    extensions: [kde-neon]
+    plugs:
+      - home
+      - network
+      - network-bind
+      - removable-media
+      - desktop
+      - desktop-legacy
+      - wayland
+      - x11
+
+parts:
+  app:
+    plugin: cmake
+    source: .
+    cmake-parameters:
+      - -DCMAKE_BUILD_TYPE=Release
+    build-packages:
+      - build-essential
+      - cmake
+      - qt6-base-dev
+      - qt6-base-dev-tools
+    stage-packages:
+      - libqt6core6t64
+      - libqt6gui6t64
+      - libqt6widgets6t64
+      - ffmpeg
+      - python3

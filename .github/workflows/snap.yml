@@ -1,0 +1,23 @@
+name: Build and Publish Snap
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and push Snap to Snapcraft
+        uses: snapcore/action-build@v1
+        with:
+          snap: snap/snapcraft.yaml
+          risk: stable
+          publish: true
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
