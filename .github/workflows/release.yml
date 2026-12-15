@@ -23,36 +23,41 @@ jobs:
 
       - name: Determine version
         run: |
+          ```bash
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
             echo "VERSION=${{ github.event.inputs.version || '1.0.0' }}" >> "$GITHUB_ENV"
           fi
+          ```
 
       - name: Install Qt 6 and build dependencies
         run: |
+          ```bash
           sudo apt-get update
           sudo apt-get install -y \
             build-essential cmake qt6-base-dev qt6-base-dev-tools qmake6 \
             libgl1-mesa-dev libxcb-cursor0 curl xz-utils ffmpeg file
+          ```
 
       - name: Build UniversalMediaDownloader
         run: |
+          ```bash
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j"$(nproc)"
+          ```
 
       - name: Prepare AppDir with yt-dlp and static FFmpeg
         run: |
+          ```bash
           mkdir -p AppDir/usr/bin
           cp build/UniversalMediaDownloader AppDir/usr/bin/UniversalMediaDownloader
           chmod +x AppDir/usr/bin/UniversalMediaDownloader
 
-          # ฝัง yt-dlp ตัวล่าสุดไว้ใน AppDir (แอปจะก๊อปลง ~/.local/share/... อัตโนมัติตอนเปิดครั้งแรก)
           curl -fsSL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp" \
             -o AppDir/usr/bin/yt-dlp
           chmod +x AppDir/usr/bin/yt-dlp
 
-          # ฝัง static FFmpeg เพื่อให้ AppImage ใช้งานได้ทันทีโดยไม่ต้องลง ffmpeg เพิ่ม
           curl -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" \
             -o /tmp/ffmpeg.tar.xz
           mkdir -p /tmp/ffmpeg-extract
@@ -61,7 +66,6 @@ jobs:
           cp /tmp/ffmpeg-extract/bin/ffprobe AppDir/usr/bin/ffprobe
           chmod +x AppDir/usr/bin/ffmpeg AppDir/usr/bin/ffprobe
 
-          # ปรับขนาดไอคอนเป็น 256x256 และสร้างไฟล์ .desktop
           ffmpeg -y -i app_icon.png \
             -vf "scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=0x00000000" \
             UniversalMediaDownloader.png >/dev/null 2>&1
@@ -77,13 +81,14 @@ jobs:
           Categories=AudioVideo;
           StartupWMClass=UniversalMediaDownloader
           DESK
+          ```
 
       - name: Package AppImage with linuxdeploy
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           QMAKE: /usr/bin/qmake6
-          LDA_OUTPUT: UniversalMediaDownloader_${{ env.VERSION }}_x86_64.AppImage
         run: |
+          ```bash
           curl -fsSL "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage" \
             -o linuxdeploy-x86_64.AppImage
           curl -fsSL "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage" \
@@ -99,6 +104,7 @@ jobs:
             --output appimage
 
           ls -lh "$OUTPUT"
+          ```
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v4
@@ -114,22 +120,28 @@ jobs:
 
       - name: Determine version
         run: |
+          ```bash
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           else
             echo "VERSION=${{ github.event.inputs.version || '1.0.0' }}" >> "$GITHUB_ENV"
           fi
+          ```
 
       - name: Install Qt 6 and build dependencies
         run: |
+          ```bash
           sudo apt-get update
           sudo apt-get install -y \
             build-essential cmake qt6-base-dev qt6-base-dev-tools ffmpeg curl
+          ```
 
       - name: Build .deb package
         run: |
+          ```bash
           chmod +x packaging/build_deb.sh
           ./packaging/build_deb.sh "${VERSION}"
+          ```
 
       - name: Upload .deb artifact
         uses: actions/upload-artifact@v4
@@ -153,3 +165,54 @@ jobs:
         with:
           files: release-files/*
           generate_release_notes: true
+
+  publish-apt-repo:
+    needs: [build-deb]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dpkg-dev
+        run: |
+          ```bash
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev
+          ```
+
+      - name: Download built .deb package
+        uses: actions/download-artifact@v4
+        with:
+          name: deb-package
+          path: incoming-deb
+
+      - name: Update APT repository on gh-pages branch
+        run: |
+          ```bash
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --heads origin gh-pages | grep -q gh-pages; then
+            git fetch origin gh-pages
+            git checkout -B gh-pages origin/gh-pages
+          else
+            git checkout --orphan gh-pages
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          mkdir -p apt
+          cp incoming-deb/*.deb apt/
+
+          cd apt
+          dpkg-scanpackages --multiversion . > Packages
+          gzip -k -f Packages
+          cd ..
+
+          git add apt/
+          if ! git diff --staged --quiet; then
+            git commit -m "Update APT repository index"
+            git push -u origin gh-pages
+          else
+            echo "No APT changes to push"
+          fi
+          ```
