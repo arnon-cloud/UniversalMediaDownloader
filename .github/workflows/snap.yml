@@ -13,11 +13,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build and push Snap to Snapcraft
-        uses: snapcore/action-build@v1
+      - name: Install snapcraft
+        run: sudo snap install snapcraft --classic
+
+      - name: Build snap
+        run: snapcraft pack --destructive-mode
+
+      - name: Upload snap artifact
+        uses: actions/upload-artifact@v4
         with:
-          snap: snap/snapcraft.yaml
-          risk: stable
-          publish: true
+          name: universal-media-downloader-snap
+          path: "*.snap"
+
+      - name: Publish to Snap Store
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: snapcraft upload --release=stable *.snap
