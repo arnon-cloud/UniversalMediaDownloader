@@ -46,6 +46,8 @@ parts:
       - libqt6gui6t64
       - libqt6widgets6t64
       - ffmpeg
+      - qt6-image-formats-plugins
+      - ca-certificates
       - python3
 
   yt-dlp:
