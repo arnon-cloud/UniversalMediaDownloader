@@ -12,7 +12,7 @@ confinement: strict
 apps:
   universal-media-downloader:
     command: usr/bin/UniversalMediaDownloader
-    extensions: [kde-neon]
+    extensions: [kde-neon-6]
     plugs:
       - home
       - network

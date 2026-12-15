@@ -6,3 +6,4 @@ Icon=${SNAP}/meta/gui/universal-media-downloader.png
 Terminal=false
 Type=Application
 Categories=AudioVideo;Network;Utility;
+StartupWMClass=universal-media-downloader
