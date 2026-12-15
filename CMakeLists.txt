@@ -18,3 +18,9 @@ else()
     qt_add_executable(UniversalMediaDownloader ${APP_SOURCES})
     target_link_libraries(UniversalMediaDownloader PRIVATE Qt6::Widgets Qt6::Network)
 endif()
+
+include(GNUInstallDirs)
+
+install(TARGETS UniversalMediaDownloader
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
