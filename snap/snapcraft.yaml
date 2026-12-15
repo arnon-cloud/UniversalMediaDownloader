@@ -47,3 +47,12 @@ parts:
       - libqt6widgets6t64
       - ffmpeg
       - python3
+
+  yt-dlp:
+    plugin: nil
+    build-packages:
+      - curl
+    override-build: |
+      mkdir -p "$CRAFT_PART_INSTALL/usr/bin"
+      curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o "$CRAFT_PART_INSTALL/usr/bin/yt-dlp"
+      chmod +x "$CRAFT_PART_INSTALL/usr/bin/yt-dlp"
