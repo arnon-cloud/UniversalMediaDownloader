@@ -28,6 +28,13 @@ parts:
     source: .
     cmake-parameters:
       - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_PREFIX=/usr
+    override-build: |
+      craftctl default
+      mkdir -p "$CRAFT_PART_INSTALL/usr/bin"
+      if [ ! -f "$CRAFT_PART_INSTALL/usr/bin/UniversalMediaDownloader" ]; then
+        cp -f UniversalMediaDownloader "$CRAFT_PART_INSTALL/usr/bin/UniversalMediaDownloader"
+      fi
     build-packages:
       - build-essential
       - cmake
