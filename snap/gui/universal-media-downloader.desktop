@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Universal Media Downloader
+Comment=Cross-platform desktop media downloader built with C++ & Qt 6
+Exec=universal-media-downloader
+Icon=${SNAP}/meta/gui/universal-media-downloader.png
+Terminal=false
+Type=Application
+Categories=AudioVideo;Network;Utility;

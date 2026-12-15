@@ -1,6 +1,7 @@
 name: universal-media-downloader
 base: core24
 version: '1.0.0'
+icon: snap/gui/universal-media-downloader.png
 summary: Cross-platform desktop media downloader built with C++ & Qt 6
 description: |
   Desktop application built with C++ & Qt 6, powered by yt-dlp and FFmpeg
