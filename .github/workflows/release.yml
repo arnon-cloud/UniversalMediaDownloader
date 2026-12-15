@@ -1,0 +1,155 @@
+name: Build and Release Linux Packages
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number (e.g. 1.0.0)'
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=${{ github.event.inputs.version || '1.0.0' }}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Qt 6 and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake qt6-base-dev qt6-base-dev-tools qmake6 \
+            libgl1-mesa-dev libxcb-cursor0 curl xz-utils ffmpeg file
+
+      - name: Build UniversalMediaDownloader
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j"$(nproc)"
+
+      - name: Prepare AppDir with yt-dlp and static FFmpeg
+        run: |
+          mkdir -p AppDir/usr/bin
+          cp build/UniversalMediaDownloader AppDir/usr/bin/UniversalMediaDownloader
+          chmod +x AppDir/usr/bin/UniversalMediaDownloader
+
+          # ฝัง yt-dlp ตัวล่าสุดไว้ใน AppDir (แอปจะก๊อปลง ~/.local/share/... อัตโนมัติตอนเปิดครั้งแรก)
+          curl -fsSL "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp" \
+            -o AppDir/usr/bin/yt-dlp
+          chmod +x AppDir/usr/bin/yt-dlp
+
+          # ฝัง static FFmpeg เพื่อให้ AppImage ใช้งานได้ทันทีโดยไม่ต้องลง ffmpeg เพิ่ม
+          curl -fsSL "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" \
+            -o /tmp/ffmpeg.tar.xz
+          mkdir -p /tmp/ffmpeg-extract
+          tar -xf /tmp/ffmpeg.tar.xz -C /tmp/ffmpeg-extract --strip-components=1
+          cp /tmp/ffmpeg-extract/bin/ffmpeg AppDir/usr/bin/ffmpeg
+          cp /tmp/ffmpeg-extract/bin/ffprobe AppDir/usr/bin/ffprobe
+          chmod +x AppDir/usr/bin/ffmpeg AppDir/usr/bin/ffprobe
+
+          # ปรับขนาดไอคอนเป็น 256x256 และสร้างไฟล์ .desktop
+          ffmpeg -y -i app_icon.png \
+            -vf "scale=256:256:force_original_aspect_ratio=decrease,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=0x00000000" \
+            UniversalMediaDownloader.png >/dev/null 2>&1
+
+          cat << 'DESK' > UniversalMediaDownloader.desktop
+          [Desktop Entry]
+          Type=Application
+          Name=Universal Media Downloader
+          Comment=Download and edit media files with Qt 6
+          Exec=UniversalMediaDownloader
+          Icon=UniversalMediaDownloader
+          Terminal=false
+          Categories=AudioVideo;
+          StartupWMClass=UniversalMediaDownloader
+          DESK
+
+      - name: Package AppImage with linuxdeploy
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          QMAKE: /usr/bin/qmake6
+          LDA_OUTPUT: UniversalMediaDownloader_${{ env.VERSION }}_x86_64.AppImage
+        run: |
+          curl -fsSL "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage" \
+            -o linuxdeploy-x86_64.AppImage
+          curl -fsSL "https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage" \
+            -o linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
+
+          export OUTPUT="UniversalMediaDownloader_${VERSION}_x86_64.AppImage"
+          ./linuxdeploy-x86_64.AppImage \
+            --appdir AppDir \
+            --desktop-file UniversalMediaDownloader.desktop \
+            --icon-file UniversalMediaDownloader.png \
+            --plugin qt \
+            --output appimage
+
+          ls -lh "$OUTPUT"
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: appimage-package
+          path: UniversalMediaDownloader_*_x86_64.AppImage
+
+  build-deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=${{ github.event.inputs.version || '1.0.0' }}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Qt 6 and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake qt6-base-dev qt6-base-dev-tools ffmpeg curl
+
+      - name: Build .deb package
+        run: |
+          chmod +x packaging/build_deb.sh
+          ./packaging/build_deb.sh "${VERSION}"
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-package
+          path: dist/UniversalMediaDownloader_*_amd64.deb
+
+  publish-release:
+    needs: [build-appimage, build-deb]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built packages
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          generate_release_notes: true

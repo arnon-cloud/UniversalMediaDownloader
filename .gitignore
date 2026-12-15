@@ -1,0 +1,18 @@
+# Build & packaging outputs
+build/
+dist/
+Release/
+Debug/
+InstallerOutput/
+AppDir/
+*.deb
+*.AppImage
+*.exe
+*.o
+*.user
+
+# Backup & temp files
+*.bak
+*_backup.cpp
+.DS_Store
+Thumbs.db
